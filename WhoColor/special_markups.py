@@ -20,9 +20,15 @@ SPECIAL_MARKUPS = (
     },
     # External links.  A lone "[" can appear in citation metadata, so only
     # treat it as link markup when it is followed by a URL-like target.
+    # The negative lookbehind keeps the second "[" of an internal link out of
+    # this rule: a namespace or interwiki prefix ("[[File:...]]",
+    # "[[Category:...]]", "[[wikt:...]]") is indistinguishable from a URL
+    # scheme, so without it the link would be parsed as an external link
+    # nested inside itself, and its "]" end would consume only one of the two
+    # closing brackets - desynchronising the parser for the rest of the page.
     {
         'type': 'block',
-        'start_regex': re.compile(r'\[(?=(?:[a-z][a-z0-9+.-]*:|//))', re.IGNORECASE),
+        'start_regex': re.compile(r'(?<!\[)\[(?=(?:[a-z][a-z0-9+.-]*:|//))', re.IGNORECASE),
         'end_regex': re.compile(r'\]'),
         'requires_end': True,
         'no_spans': False,
