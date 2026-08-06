@@ -65,6 +65,43 @@ class TestParser(unittest.TestCase):
         self.assertIn('id="token-9"', extended_wiki_text)
         self.assertIn('id="token-10"', extended_wiki_text)
 
+    def test_namespace_prefixed_internal_link_does_not_disable_later_spans(self):
+        # A namespace or interwiki prefix looks exactly like a URL scheme, so
+        # the second "[" of these links must not start an external link block.
+        # Every one of these cases ends with the same four trailing tokens.
+        cases = [
+            ('Lead [[File:X.jpg|thumb|caption]] tail after here.',
+             ['lead', '[[', 'file', ':', 'x', '.', 'jpg', '|', 'thumb', '|',
+              'caption', ']]', 'tail', 'after', 'here', '.']),
+            ('Lead [[Category:Bravo]] tail after here.',
+             ['lead', '[[', 'category', ':', 'bravo', ']]', 'tail', 'after',
+              'here', '.']),
+            ('Lead [[wikt:bravo|charlie]] tail after here.',
+             ['lead', '[[', 'wikt', ':', 'bravo', '|', 'charlie', ']]', 'tail',
+              'after', 'here', '.']),
+        ]
+
+        for wiki_text, token_values in cases:
+            extended_wiki_text = self._parse(wiki_text, token_values)
+
+            # The trailing token never gets a span (the parser stops one
+            # character short), so check the three before it.
+            for index in range(len(token_values) - 4, len(token_values) - 1):
+                self.assertIn('id="token-{}"'.format(index), extended_wiki_text)
+
+    def test_external_link_inside_image_caption_does_not_disable_later_spans(self):
+        wiki_text = 'Lead [[File:X.jpg|thumb|see [https://example.org here]]] tail after.'
+        token_values = [
+            'lead', '[[', 'file', ':', 'x', '.', 'jpg', '|', 'thumb', '|',
+            'see', '[', 'https', ':', '/', '/', 'example', '.', 'org', 'here',
+            ']', ']]', 'tail', 'after', '.',
+        ]
+
+        extended_wiki_text = self._parse(wiki_text, token_values)
+
+        self.assertIn('id="token-22"', extended_wiki_text)
+        self.assertIn('id="token-23"', extended_wiki_text)
+
     def test_parser(self):
         test_data_file_path = os.path.join(os.path.dirname(os.path.realpath(__file__)), 'test_data.p')
         if not os.path.exists(test_data_file_path):
